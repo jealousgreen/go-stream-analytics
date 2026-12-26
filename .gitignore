@@ -1,0 +1,5 @@
+evidence/
+*.exe
+/go-stream
+__pycache__/
+.venv/

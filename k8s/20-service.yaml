@@ -1,0 +1,65 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: go-stream-config
+  namespace: highload
+data:
+  REDIS_ADDR: redis-master:6379
+  ENABLE_PPROF: "true"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: go-stream
+  namespace: highload
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: go-stream}
+  template:
+    metadata:
+      labels: {app: go-stream}
+    spec:
+      containers:
+        - name: api
+          image: go-stream:1.0
+          imagePullPolicy: Never
+          envFrom:
+            - configMapRef:
+                name: go-stream-config
+          env:
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+          ports:
+            - {name: http, containerPort: 8080}
+          resources:
+            requests: {cpu: 10m, memory: 32Mi}
+            limits: {cpu: 500m, memory: 128Mi}
+          readinessProbe:
+            httpGet: {path: /readyz, port: http}
+            initialDelaySeconds: 2
+            periodSeconds: 3
+          livenessProbe:
+            httpGet: {path: /healthz, port: http}
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            runAsUser: 10001
+            capabilities:
+              drop: ["ALL"]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: go-stream
+  namespace: highload
+spec:
+  selector: {app: go-stream}
+  ports:
+    - {name: http, port: 8080, targetPort: http}
+
+

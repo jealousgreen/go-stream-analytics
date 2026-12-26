@@ -1,0 +1,50 @@
+server:
+  persistentVolume:
+    enabled: false
+  global:
+    scrape_interval: 5s
+    scrape_timeout: 4s
+    evaluation_interval: 5s
+  retention: 1d
+alertmanager:
+  enabled: true
+  persistence:
+    enabled: false
+prometheus-pushgateway:
+  enabled: false
+prometheus-node-exporter:
+  enabled: false
+kube-state-metrics:
+  enabled: true
+extraScrapeConfigs: |
+  - job_name: go-stream
+    kubernetes_sd_configs:
+      - role: endpoints
+        namespaces:
+          names: [highload]
+    relabel_configs:
+      - source_labels: [__meta_kubernetes_service_name]
+        action: keep
+        regex: go-stream
+      - source_labels: [__meta_kubernetes_endpoint_port_name]
+        action: keep
+        regex: http
+      - source_labels: [__meta_kubernetes_pod_name]
+        target_label: pod
+      - source_labels: [__meta_kubernetes_namespace]
+        target_label: namespace
+serverFiles:
+  prometheus.yml:
+    rule_files:
+      - /etc/config/alerting_rules.yml
+  alerting_rules.yml:
+    groups:
+      - name: stream-anomalies
+        rules:
+          - alert: HighAnomalyRate
+            expr: sum(increase(stream_anomalies_total{job="go-stream"}[1m])) > 5
+            for: 15s
+            labels:
+              severity: warning
+            annotations:
+              summary: "More than five anomalies per minute"

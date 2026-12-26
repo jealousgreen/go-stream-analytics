@@ -1,0 +1,20 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: load-500
+  namespace: highload
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: locust
+          image: locustio/locust:2.32.5
+          args: ["-f", "/mnt/locustfile.py", "--headless", "--host", "http://go-stream:8080", "-u", "50", "-r", "10", "-t", "5m", "--only-summary"]
+          volumeMounts:
+            - {name: script, mountPath: /mnt, readOnly: true}
+      volumes:
+        - name: script
+          configMap:
+            name: locust-script
